@@ -226,6 +226,8 @@ role, Docker E2E lab, Windows packaging and one-click GitHub Releases updates.
 
 ### Fixed
 
+- The release workflow locates Inno Setup 7 as well as Inno Setup 6 when building the
+  Windows installer.
 - A failed server update now clears systemd's `start-limit-hit` before restarting the
   restored services, so rollback after a crashing agent comes back online automatically;
   live-verified with a signed broken test archive.
