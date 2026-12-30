@@ -4,7 +4,11 @@ All notable user-visible changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 0.1.0 — 2026-12-31
+
+First public release: agent (monitoring, terminal, Docker/Compose, services, files, network,
+firewall, security), `trihelmctl`, Rune desktop and web clients, systemd installer, Ansible
+role, Docker E2E lab, Windows packaging and one-click GitHub Releases updates.
 
 ### Added
 
@@ -239,9 +243,3 @@ All notable user-visible changes are documented here. The format follows
 - SSH profile deletion now requires confirmation.
 - Docker safe profile defaults to `services = false` and `firewall = false` and never
   runs privileged host operations implicitly.
-
-## 0.1.0 — pre-release
-
-Initial development snapshot: agent (monitoring, terminal, Docker/Compose, services,
-files, network, firewall, security), `trihelmctl`, Rune desktop client, systemd installer,
-Ansible role, Docker E2E lab, Windows packaging and design test stand.
