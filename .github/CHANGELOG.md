@@ -226,6 +226,9 @@ role, Docker E2E lab, Windows packaging and one-click GitHub Releases updates.
 
 ### Fixed
 
+- A failed server update now clears systemd's `start-limit-hit` before restarting the
+  restored services, so rollback after a crashing agent comes back online automatically;
+  live-verified with a signed broken test archive.
 - `deploy/scripts/install.sh` and the Ansible role now install `trihelmctl` alongside the
   agent and helper and expose `/usr/local/bin/trihelmctl`; the Linux desktop build updates the
   server without trying to replace itself with the Windows desktop package from `latest.json`.

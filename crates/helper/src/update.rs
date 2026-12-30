@@ -562,6 +562,10 @@ pub fn post_update_watch(args: &PostUpdateArgs) -> Result<(), String> {
     };
     let backup = args.root.join(BACKUP_DIR);
     restore_backup(&args.root, &backup)?;
+    // A broken new agent can hit systemd's start-limit-hit while the watcher
+    // waits for health; clear it before restarting the restored services.
+    let _ = run_systemctl(&args.systemctl, &["reset-failed", "trihelm-agent.service"]);
+    let _ = run_systemctl(&args.systemctl, &["reset-failed", "trihelm-helper.service"]);
     let _ = run_systemctl(
         &args.systemctl,
         &["--no-block", "restart", "trihelm-helper.service"],
@@ -857,6 +861,8 @@ mod tests {
         );
         let calls = fs::read_to_string(log).unwrap();
         assert!(calls.contains("restart trihelm-agent.service"));
+        assert!(calls.contains("reset-failed trihelm-agent.service"));
+        assert!(calls.contains("reset-failed trihelm-helper.service"));
         assert!(root.join("update-error.log").exists());
     }
 
