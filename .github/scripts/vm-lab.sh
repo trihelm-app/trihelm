@@ -184,16 +184,16 @@ agent_initialized() {
 }
 
 install_agent() {
-  if [ ! -x "$ROOT/target/release/trihelm-agent" ] || [ ! -x "$ROOT/target/release/trihelm-helper" ]; then
-    echo "build first: cargo build --release -p trihelm-agent -p trihelm-helper" >&2
+  if [ ! -x "$ROOT/target/release/trihelm-agent" ] || [ ! -x "$ROOT/target/release/trihelm-helper" ] || [ ! -x "$ROOT/target/release/trihelmctl" ]; then
+    echo "build first: cargo build --release -p trihelm-agent -p trihelm-helper -p trihelmctl" >&2
     exit 1
   fi
-  tar -C "$ROOT" -czf - target/release/trihelm-agent target/release/trihelm-helper \
+  tar -C "$ROOT" -czf - target/release/trihelm-agent target/release/trihelm-helper target/release/trihelmctl \
     deploy/trihelm.toml deploy/systemd/trihelm-agent.service \
     deploy/systemd/trihelm-helper.service deploy/systemd/trihelm-helper.socket \
     deploy/scripts/install.sh |
     linux_ssh 'mkdir -p /home/admin/trihelm-deploy && tar -xzf - -C /home/admin/trihelm-deploy'
-  printf '%s\n' "$PASSWORD" | linux_ssh "sudo -S -p '' env TRIHELM_SKIP_BUILD=1 TRIHELM_BINARY=/home/admin/trihelm-deploy/target/release/trihelm-agent TRIHELM_HELPER_BINARY=/home/admin/trihelm-deploy/target/release/trihelm-helper bash /home/admin/trihelm-deploy/deploy/scripts/install.sh"
+  printf '%s\n' "$PASSWORD" | linux_ssh "sudo -S -p '' env TRIHELM_SKIP_BUILD=1 TRIHELM_BINARY=/home/admin/trihelm-deploy/target/release/trihelm-agent TRIHELM_HELPER_BINARY=/home/admin/trihelm-deploy/target/release/trihelm-helper TRIHELM_CTL_BINARY=/home/admin/trihelm-deploy/target/release/trihelmctl bash /home/admin/trihelm-deploy/deploy/scripts/install.sh"
   if ! agent_initialized; then
     printf '%s\n' "$PASSWORD" | linux_ssh 'env -u TRIHELM_PASSWORD trihelm-agent init' > "$VM_DIR/linux/init.txt"
     chmod 600 "$VM_DIR/linux/init.txt"

@@ -3770,6 +3770,7 @@ impl Worker {
         }
     }
 
+    #[cfg_attr(target_arch = "wasm32", allow(clippy::needless_return))]
     async fn check_update(&self) {
         self.emitter.send(NetEvent::UpdateCheckStarted);
         let server_result = self.call_result("updates.check", Value::Null).await;
@@ -3787,6 +3788,28 @@ impl Worker {
                     return;
                 }
             }
+        }
+
+        if !client_self_update_supported() {
+            match &server_result {
+                Ok(_) => {
+                    let text = match server_status.as_ref() {
+                        Some(st) if st.server_update_available => format!(
+                            "Доступно обновление сервера {}",
+                            st.latest_version.as_deref().unwrap_or("")
+                        ),
+                        _ => "Установлена последняя версия".into(),
+                    };
+                    self.emitter.send(NetEvent::UpdateStatus(text));
+                }
+                Err(e) => {
+                    self.emitter.send(NetEvent::UpdateStatus(format!(
+                        "Не удалось проверить обновления: {}",
+                        e.message()
+                    )));
+                }
+            }
+            return;
         }
 
         #[cfg(not(target_arch = "wasm32"))]
@@ -3850,27 +3873,6 @@ impl Worker {
                 }
             }
         }
-        #[cfg(target_arch = "wasm32")]
-        {
-            match &server_result {
-                Ok(_) => {
-                    let text = match server_status.as_ref() {
-                        Some(st) if st.server_update_available => format!(
-                            "Доступно обновление сервера {}",
-                            st.latest_version.as_deref().unwrap_or("")
-                        ),
-                        _ => "Установлена последняя версия".into(),
-                    };
-                    self.emitter.send(NetEvent::UpdateStatus(text));
-                }
-                Err(e) => {
-                    self.emitter.send(NetEvent::UpdateStatus(format!(
-                        "Не удалось проверить обновления: {}",
-                        e.message()
-                    )));
-                }
-            }
-        }
     }
 
     #[cfg_attr(target_arch = "wasm32", allow(clippy::needless_return))]
@@ -3909,7 +3911,9 @@ impl Worker {
             }
         }
         #[cfg(not(target_arch = "wasm32"))]
-        if let Some((version, path)) = client {
+        if client_self_update_supported()
+            && let Some((version, path)) = client
+        {
             let exe = match std::env::current_exe() {
                 Ok(e) => e,
                 Err(e) => {
@@ -3938,6 +3942,13 @@ impl Worker {
     }
 }
 
+/// Whether the release manifest's desktop package can replace this process.
+/// Release `latest.json` ships the Windows desktop executable; other desktop
+/// targets (Linux build for UI checks) still update the server only.
+fn client_self_update_supported() -> bool {
+    cfg!(target_os = "windows")
+}
+
 /// Unused timeout helper kept for future update polling intervals.
 #[allow(dead_code)]
 pub fn update_interval() -> Duration {
@@ -3948,6 +3959,11 @@ pub fn update_interval() -> Duration {
 mod tests {
     use super::*;
     use trihelm_protocol::{ApiError, ERR_INTERNAL, ERR_STEP_UP_REQUIRED, RpcError};
+
+    #[test]
+    fn client_self_update_is_only_supported_on_windows() {
+        assert_eq!(client_self_update_supported(), cfg!(target_os = "windows"));
+    }
 
     fn rpc_step_up() -> ClientError {
         ClientError::Rpc(RpcError::new(

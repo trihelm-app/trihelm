@@ -1,6 +1,7 @@
 ---
 trihelm_binary_src: "{{ playbook_dir }}/../../target/release/trihelm-agent"
 trihelm_helper_binary_src: "{{ trihelm_binary_src | dirname }}/trihelm-helper"
+trihelm_ctl_binary_src: "{{ trihelm_binary_src | dirname }}/trihelmctl"
 trihelm_bind: "0.0.0.0:9443"
 trihelm_health_bind: "127.0.0.1:8788"
 trihelm_helper_socket: "/run/trihelm/helper.sock"

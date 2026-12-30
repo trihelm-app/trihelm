@@ -226,6 +226,9 @@ role, Docker E2E lab, Windows packaging and one-click GitHub Releases updates.
 
 ### Fixed
 
+- `deploy/scripts/install.sh` and the Ansible role now install `trihelmctl` alongside the
+  agent and helper and expose `/usr/local/bin/trihelmctl`; the Linux desktop build updates the
+  server without trying to replace itself with the Windows desktop package from `latest.json`.
 - OpenTunnel's on-demand loopback HTTP listener now uses
   `into_make_service_with_connect_info`, so auth/RPC handlers behind the tunnel receive
   client addresses instead of failing with HTTP 500 (login and session refresh over the

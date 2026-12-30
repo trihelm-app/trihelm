@@ -7,11 +7,12 @@
   loop:
     - { name: trihelm-agent, path: "{{ trihelm_binary_src }}" }
     - { name: trihelm-helper, path: "{{ trihelm_helper_binary_src }}" }
+    - { name: trihelmctl, path: "{{ trihelm_ctl_binary_src }}" }
   register: trihelm_bin_stat
 
 - name: Fail when a binary is missing
   ansible.builtin.fail:
-    msg: "Соберите бинари: cargo build --release --locked -p trihelm-agent -p trihelm-helper (нет {{ item.item.path }})"
+    msg: "Соберите бинари: cargo build --release --locked -p trihelm-agent -p trihelm-helper -p trihelmctl (нет {{ item.item.path }})"
   when: not item.stat.exists
   loop: "{{ trihelm_bin_stat.results }}"
 
@@ -53,6 +54,14 @@
     group: root
   notify: Restart trihelm-helper
 
+- name: Install trihelmctl binary
+  ansible.builtin.copy:
+    src: "{{ trihelm_ctl_binary_src }}"
+    dest: /opt/trihelm/bin/trihelmctl
+    mode: "0755"
+    owner: root
+    group: root
+
 - name: Install web client bundle
   ansible.builtin.copy:
     src: "{{ trihelm_web_bundle_src }}/"
@@ -72,6 +81,7 @@
     - { src: /opt/trihelm/bin/trihelm-agent, dest: /usr/local/bin/trihelm-agent }
     - { src: /opt/trihelm/bin/trihelm-agent, dest: /usr/local/bin/trihelm }
     - { src: /opt/trihelm/bin/trihelm-helper, dest: /usr/local/bin/trihelm-helper }
+    - { src: /opt/trihelm/bin/trihelmctl, dest: /usr/local/bin/trihelmctl }
 
 - name: Check existing config
   ansible.builtin.stat:

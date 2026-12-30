@@ -119,7 +119,9 @@ export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
   `trihelm-helper`, which checks `SHA256SUMS.sig` again, extracts safely, replaces
   agent/helper/ctl/web under `/opt/trihelm` with backups, restarts the services and rolls back
   if `/health` or the helper fails; the desktop client then replaces its own executable and
-  restarts. Web clients can update the server from Settings and reconnect after the restart.
+  restarts. The manifest's client package is the Windows executable, so Windows desktop builds
+  self-update; Linux desktop builds (used for UI checks) update the server only. Web clients
+  can update the server from Settings and reconnect after the restart.
   Configure `[updates] github_repo = "trihelm-app/trihelm"` and `dir` in `trihelm.toml`
   (the repository defaults to upstream when omitted). Docker safe-profile installs update by
   pulling a new image (the helper is not available inside the container).

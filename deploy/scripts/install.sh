@@ -4,7 +4,8 @@
 # Optional env:
 #   TRIHELM_BINARY=/path/to/trihelm-agent          use a prebuilt agent binary instead of building
 #   TRIHELM_HELPER_BINARY=/path/to/trihelm-helper  use a prebuilt helper binary instead of building
-#   TRIHELM_SKIP_BUILD=1                         require both prebuilt binaries (or existing release builds)
+#   TRIHELM_CTL_BINARY=/path/to/trihelmctl         use a prebuilt CLI binary instead of building
+#   TRIHELM_SKIP_BUILD=1                         require prebuilt binaries (or existing release builds)
 #   TRIHELM_WEB_BUNDLE=/path/to/web              prebuilt web bundle (default: dist/web if present)
 #
 # Installs trihelm-helper.service + trihelm-helper.socket (/run/trihelm/helper.sock,
@@ -31,6 +32,7 @@ fi
 REPO_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 BIN_SRC="${TRIHELM_BINARY:-${PANEL_BINARY:-}}"
 HELPER_BIN_SRC="${TRIHELM_HELPER_BINARY:-${PANEL_HELPER_BINARY:-}}"
+CTL_BIN_SRC="${TRIHELM_CTL_BINARY:-${PANEL_CTL_BINARY:-}}"
 SKIP_BUILD="${TRIHELM_SKIP_BUILD:-${PANEL_SKIP_BUILD:-0}}"
 if [ -z "$BIN_SRC" ] && [ -z "$HELPER_BIN_SRC" ]; then
   # Release tarballs ship the binaries next to deploy/scripts/install.sh; use them without
@@ -38,6 +40,9 @@ if [ -z "$BIN_SRC" ] && [ -z "$HELPER_BIN_SRC" ]; then
   if [ "$SKIP_BUILD" != "1" ] && [ -x "$REPO_DIR/trihelm-agent" ] && [ -x "$REPO_DIR/trihelm-helper" ]; then
     BIN_SRC="$REPO_DIR/trihelm-agent"
     HELPER_BIN_SRC="$REPO_DIR/trihelm-helper"
+    if [ -z "$CTL_BIN_SRC" ] && [ -x "$REPO_DIR/trihelmctl" ]; then
+      CTL_BIN_SRC="$REPO_DIR/trihelmctl"
+    fi
     SKIP_BUILD=1
   fi
 fi
@@ -52,20 +57,25 @@ if [ -z "$BIN_SRC" ] && [ -z "$HELPER_BIN_SRC" ]; then
     if [ "$(id -u)" -eq 0 ] && [ "$BUILD_USER" != "root" ]; then
       sudo -u "$BUILD_USER" env HOME="$BUILD_HOME" \
         PATH="$BUILD_HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin" \
-        cargo build --release --locked -p trihelm-agent -p trihelm-helper --manifest-path "$REPO_DIR/Cargo.toml"
+        cargo build --release --locked -p trihelm-agent -p trihelm-helper -p trihelmctl --manifest-path "$REPO_DIR/Cargo.toml"
     else
-      (cd "$REPO_DIR" && cargo build --release --locked -p trihelm-agent -p trihelm-helper)
+      (cd "$REPO_DIR" && cargo build --release --locked -p trihelm-agent -p trihelm-helper -p trihelmctl)
     fi
   fi
 fi
 BIN_SRC="${BIN_SRC:-$REPO_DIR/target/release/trihelm-agent}"
 HELPER_BIN_SRC="${HELPER_BIN_SRC:-$REPO_DIR/target/release/trihelm-helper}"
+CTL_BIN_SRC="${CTL_BIN_SRC:-$REPO_DIR/target/release/trihelmctl}"
 if [ ! -f "$BIN_SRC" ] || [ ! -x "$BIN_SRC" ]; then
   echo "Бинарь trihelm-agent не найден или не исполняемый: $BIN_SRC" >&2
   exit 1
 fi
 if [ ! -f "$HELPER_BIN_SRC" ] || [ ! -x "$HELPER_BIN_SRC" ]; then
   echo "Бинарь trihelm-helper не найден или не исполняемый: $HELPER_BIN_SRC" >&2
+  exit 1
+fi
+if [ ! -f "$CTL_BIN_SRC" ] || [ ! -x "$CTL_BIN_SRC" ]; then
+  echo "Бинарь trihelmctl не найден или не исполняемый: $CTL_BIN_SRC" >&2
   exit 1
 fi
 
@@ -76,11 +86,15 @@ TMP_BIN="$BIN_DIR/.trihelm-agent.new.$$"
 HELPER_BIN_DEST="$BIN_DIR/trihelm-helper"
 HELPER_BIN_BACKUP="$BIN_DIR/trihelm-helper.bak"
 HELPER_TMP_BIN="$BIN_DIR/.trihelm-helper.new.$$"
+CTL_DEST="$BIN_DIR/trihelmctl"
+CTL_BACKUP="$BIN_DIR/trihelmctl.bak"
+CTL_TMP_BIN="$BIN_DIR/.trihelmctl.new.$$"
 WEB_DIR="/opt/trihelm/web"
 TMP_WEB="/opt/trihelm/.web.new.$$"
 cleanup() {
-  rm -f "$TMP_BIN" "$HELPER_TMP_BIN" \
-    "$BIN_DIR/.trihelm-agent.rollback.$$" "$BIN_DIR/.trihelm-helper.rollback.$$" 2>/dev/null || true
+  rm -f "$TMP_BIN" "$HELPER_TMP_BIN" "$CTL_TMP_BIN" \
+    "$BIN_DIR/.trihelm-agent.rollback.$$" "$BIN_DIR/.trihelm-helper.rollback.$$" \
+    "$BIN_DIR/.trihelmctl.rollback.$$" 2>/dev/null || true
   rm -rf "$TMP_WEB" 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -150,20 +164,27 @@ echo "==> Установка файлов"
 install -d -m 0755 "$BIN_DIR"
 install -m 0755 "$BIN_SRC" "$TMP_BIN"
 install -m 0755 "$HELPER_BIN_SRC" "$HELPER_TMP_BIN"
+install -m 0755 "$CTL_BIN_SRC" "$CTL_TMP_BIN"
 if [ -f "$BIN_DEST" ]; then
   cp -p "$BIN_DEST" "$BIN_BACKUP"
 fi
 if [ -f "$HELPER_BIN_DEST" ]; then
   cp -p "$HELPER_BIN_DEST" "$HELPER_BIN_BACKUP"
 fi
+if [ -f "$CTL_DEST" ]; then
+  cp -p "$CTL_DEST" "$CTL_BACKUP"
+fi
 mv -f "$TMP_BIN" "$BIN_DEST"
 mv -f "$HELPER_TMP_BIN" "$HELPER_BIN_DEST"
+mv -f "$CTL_TMP_BIN" "$CTL_DEST"
 chmod 0755 "$BIN_DEST"
 chmod 0755 "$HELPER_BIN_DEST"
+chmod 0755 "$CTL_DEST"
 cleanup
 ln -sfn "$BIN_DEST" /usr/local/bin/trihelm-agent
 ln -sfn "$BIN_DEST" /usr/local/bin/trihelm
 ln -sfn "$HELPER_BIN_DEST" /usr/local/bin/trihelm-helper
+ln -sfn "$CTL_DEST" /usr/local/bin/trihelmctl
 # Compatibility aliases for .github/scripts/units that still call the old command names.
 ln -sfn "$BIN_DEST" /usr/local/bin/panel-agent
 ln -sfn "$BIN_DEST" /usr/local/bin/panel
@@ -258,6 +279,12 @@ rollback() {
     install -m 0755 "$HELPER_BIN_BACKUP" "$tmp_helper"
     mv -f "$tmp_helper" "$HELPER_BIN_DEST"
     systemctl try-restart trihelm-helper.service >/dev/null 2>&1 || true
+  fi
+  if [ -f "$CTL_BACKUP" ]; then
+    echo "Восстанавливаю предыдущий trihelmctl из $CTL_BACKUP" >&2
+    local tmp_ctl="$BIN_DIR/.trihelmctl.rollback.$$"
+    install -m 0755 "$CTL_BACKUP" "$tmp_ctl"
+    mv -f "$tmp_ctl" "$CTL_DEST"
   fi
   exit 1
 }
