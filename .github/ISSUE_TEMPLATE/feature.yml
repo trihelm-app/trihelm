@@ -1,0 +1,45 @@
+name: Предложение
+description: Новая возможность или доработка
+labels: [улучшение]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Задача
+      description: Какую задачу вы решаете и чем мешает текущее поведение.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Как это могло бы работать
+      description: Поведение в интерфейсе, CLI или API, которое решило бы задачу.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Обходные пути
+      description: Что вы пробовали вместо этого.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Область
+      options:
+        - Интерфейс / UX
+        - Веб-клиент
+        - Desktop-клиент
+        - Агент / API / RPC
+        - Безопасность
+        - CLI (trihelmctl)
+        - Docker / развёртывание
+        - Документация
+        - Другое
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      options:
+        - label: Я проверил существующие issue и не нашёл дубликата.
+          required: true

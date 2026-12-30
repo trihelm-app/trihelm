@@ -1,0 +1,155 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - ".github/assets/**"
+      - "docs/**"
+  pull_request:
+    paths-ignore:
+      - "**/*.md"
+      - ".github/assets/**"
+      - "docs/**"
+  merge_group:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux agent, core, client, web and Docker tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust 1.100.1 (root workspace)
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (v1), 2026-12-10
+        with:
+          toolchain: "1.100.1"
+          components: clippy,rustfmt
+      - name: Install Rust 1.99.1 (client + wasm32)
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (v1), 2026-12-10
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32-unknown-unknown
+          components: clippy,rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            . -> target
+            client -> target
+      - name: System libraries for Rune headless rendering
+        run: |
+          if ! dpkg -s libxkbcommon0 libwayland-client0 mesa-vulkan-drivers >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y libxkbcommon0 libwayland-client0 mesa-vulkan-drivers
+          fi
+      - name: Format check (root workspace)
+        run: cargo +1.100.1 fmt --all --check
+      - name: Clippy (root workspace)
+        run: cargo +1.100.1 clippy --workspace --all-targets --locked -- -D warnings
+      - name: Workspace tests
+        run: cargo +1.100.1 test --workspace --locked
+      - name: Client format check (Rust 1.99.1)
+        working-directory: client
+        run: cargo +1.99.1 fmt --check
+      - name: Client clippy (Rust 1.99.1)
+        working-directory: client
+        run: cargo +1.99.1 clippy --all-targets --locked -- -D warnings
+      - name: Client clippy (Rust 1.99.1, wasm32)
+        working-directory: client
+        run: cargo +1.99.1 clippy --lib --target wasm32-unknown-unknown --locked -- -D warnings
+      - name: Client tests (Rust 1.99.1)
+        working-directory: client
+        run: |
+          cargo +1.99.1 test --locked
+          cargo +1.99.1 build --locked
+      - name: Client headless snapshots
+        run: ./.github/scripts/capture-screenshots.sh artifacts/snapshots
+      - name: Install wasm-bindgen CLI 0.2.130
+        run: cargo +1.99.1 install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: Build Rune web bundle
+        run: ./.github/scripts/web-build.sh --out dist/web
+      - name: Verify web bundle
+        run: |
+          set -euo pipefail
+          test -s dist/web/index.html
+          test -s dist/web/app.js
+          test -s dist/web/app_bg.wasm
+          grep -q '<title>Trihelm</title>' dist/web/index.html
+          ! grep -q '__JS_HASH__' dist/web/index.html
+          ! grep -q '__WASM_HASH__' dist/web/index.html
+      - name: Run two-container end-to-end test
+        run: ./.github/scripts/e2e.sh
+      - name: Production Docker safe-profile smoke test
+        run: ./.github/scripts/docker-smoke.sh
+      # Artifact upload is best-effort: do not fail CI solely on GitHub artifact quota.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: client-snapshots
+          path: artifacts/snapshots
+          retention-days: 7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: trihelm-web
+          path: dist/web
+          retention-days: 14
+
+  windows:
+    name: Windows client build
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (v1), 2026-12-10
+        with:
+          toolchain: "1.99.1"
+          components: rustfmt
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "client -> target"
+      - name: Client format check (Rust 1.99.1)
+        working-directory: client
+        run: cargo +1.99.1 fmt --check
+      - name: Client tests
+        working-directory: client
+        run: cargo +1.99.1 test --locked
+      - name: Client release build
+        working-directory: client
+        run: cargo +1.99.1 build --release --locked
+      - name: Package portable zip
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          Copy-Item client/target/release/trihelm.exe artifacts/trihelm.exe
+          Copy-Item deploy/windows/README.txt artifacts/README.txt
+          Copy-Item .github/README.md artifacts/README.md
+          Compress-Archive -Path artifacts/trihelm.exe, artifacts/README.txt, artifacts/README.md -DestinationPath artifacts/trihelm-windows-x64.zip
+      # Artifact upload is best-effort: do not fail CI solely on GitHub artifact quota.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: trihelm-windows-x64
+          path: |
+            artifacts/trihelm.exe
+            artifacts/trihelm-windows-x64.zip
+          retention-days: 14

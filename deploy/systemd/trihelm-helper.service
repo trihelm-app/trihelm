@@ -1,0 +1,37 @@
+[Unit]
+Description=Trihelm privileged helper
+Documentation=https://github.com/trihelm-app/trihelm
+Requires=trihelm-helper.socket
+After=trihelm-helper.socket
+
+[Service]
+Type=simple
+ExecStart=/opt/trihelm/bin/trihelm-helper serve
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=5
+KillMode=mixed
+
+# The helper runs as root only for typed systemctl/nft operations. systemctl
+# enable/disable writes unit symlinks under /etc/systemd/system themselves, so
+# that subtree stays writable while the rest of the filesystem is read-only.
+# Modern nft also creates /run/nftables.lock for serialization; /run is runtime
+# tmpfs state, so allow writes there without relaxing any other protection.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=-/etc/systemd/system
+ReadWritePaths=-/run
+# Verified self-update replaces binaries and the web bundle under /opt/trihelm.
+ReadWritePaths=-/opt/trihelm
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+# CAP_DAC_READ_SEARCH lets the helper read the agent-owned staged update archive; it cannot write outside /opt/trihelm.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_DAC_READ_SEARCH
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+UMask=0077

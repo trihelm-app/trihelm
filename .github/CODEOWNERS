@@ -1,0 +1,10 @@
+# Files that define CI, releases and the privileged boundary.
+/.github/ @sleepyhead-dev
+/Cargo.toml @sleepyhead-dev
+/Cargo.lock @sleepyhead-dev
+/client/Cargo.toml @sleepyhead-dev
+/client/Cargo.lock @sleepyhead-dev
+/deploy/ @sleepyhead-dev
+/crates/agent/ @sleepyhead-dev
+/crates/helper/ @sleepyhead-dev
+/crates/client-core/ @sleepyhead-dev

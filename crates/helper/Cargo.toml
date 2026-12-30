@@ -1,0 +1,29 @@
+[package]
+name = "trihelm-helper"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "trihelm-helper"
+path = "src/main.rs"
+
+[dependencies]
+trihelm-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+thiserror.workspace = true
+clap.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+nix.workspace = true
+anyhow.workspace = true
+sha2.workspace = true
+hex.workspace = true
+flate2 = "1.1.11"
+tar = "0.4.46"
+tempfile = "3"
+
+[dev-dependencies]
+ed25519-dalek.workspace = true

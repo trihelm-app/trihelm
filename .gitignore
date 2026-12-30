@@ -1,0 +1,33 @@
+# Keep the repository root minimal: only build files and whitelisted public directories.
+/*
+!/.cargo/
+!/.github/
+!/.gitattributes
+!/.dockerignore
+!/.editorconfig
+!/.gitignore
+!/Cargo.lock
+!/Cargo.toml
+!/LICENSE
+!/client/
+!/crates/
+!/deploy/
+!/docs/
+!/examples/
+!/rust-toolchain.toml
+
+# Local-only working files
+/docs/plans/
+/docs/superpowers/
+/dist/
+/target/
+**/target/
+node_modules/
+*.log
+*.rs.bk
+.env
+.env.*
+!**/.env.example
+.DS_Store
+__pycache__/
+*.pyc

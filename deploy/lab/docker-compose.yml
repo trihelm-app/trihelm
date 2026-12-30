@@ -1,0 +1,47 @@
+name: trihelm-lab
+
+services:
+  agent:
+    build:
+      context: ../..
+      dockerfile: deploy/e2e/agent.Dockerfile
+    image: trihelm-lab-agent:local
+    container_name: trihelm-lab-agent
+    hostname: trihelm-lab
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/lab/agent-entrypoint.sh"]
+    environment:
+      TRIHELM_PASSWORD: ${TRIHELM_PASSWORD:-trihelm-e2e-passphrase}
+    ports:
+      - "${TRIHELM_LAB_BIND:-127.0.0.1}:19443:9443"
+    volumes:
+      - trihelm-lab-shared:/shared
+      - trihelm-lab-data:/var/lib/trihelm
+      - ./agent-entrypoint.sh:/lab/agent-entrypoint.sh:ro
+      - ./trihelm.toml:/etc/trihelm/trihelm.toml:ro
+    networks:
+      - trihelm-lab-server
+
+  client-e2e:
+    profiles: ["test"]
+    build:
+      context: ../..
+      dockerfile: deploy/e2e/client.Dockerfile
+    image: trihelm-lab-client-e2e:local
+    depends_on:
+      - agent
+    environment:
+      TRIHELM_URL: ${TRIHELM_LAB_CLIENT_URL:-https://agent:9443}
+      TRIHELM_PASSWORD: ${TRIHELM_PASSWORD:-trihelm-e2e-passphrase}
+    volumes:
+      - trihelm-lab-shared:/shared
+    networks:
+      - trihelm-lab-server
+
+networks:
+  trihelm-lab-server:
+    driver: bridge
+
+volumes:
+  trihelm-lab-shared:
+  trihelm-lab-data:

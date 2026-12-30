@@ -1,0 +1,9 @@
+[dev]
+patch = ["src/view.rs", "src/screens/**/*.rs"]
+features = []
+bin = "trihelm"
+
+[bundle]
+name = "Trihelm"
+formats = ["win-zip", "win-setup", "linux-dir", "linux-tar-gz"]
+category = "DeveloperTool"

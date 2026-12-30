@@ -1,0 +1,6 @@
+---
+- name: Install Trihelm agent
+  hosts: trihelm
+  become: true
+  roles:
+    - trihelm

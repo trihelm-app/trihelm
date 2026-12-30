@@ -1,0 +1,12 @@
+---
+trihelm_binary_src: "{{ playbook_dir }}/../../target/release/trihelm-agent"
+trihelm_helper_binary_src: "{{ trihelm_binary_src | dirname }}/trihelm-helper"
+trihelm_bind: "0.0.0.0:9443"
+trihelm_health_bind: "127.0.0.1:8788"
+trihelm_helper_socket: "/run/trihelm/helper.sock"
+trihelm_files_roots: ["/home/admin"]
+trihelm_san_ips: ["192.0.2.10"]
+trihelm_san_dns: ["server"]
+trihelm_updates_dir: "/var/lib/trihelm/updates"
+trihelm_web_dir: "/opt/trihelm/web"
+trihelm_web_bundle_src: ""

@@ -1,0 +1,21 @@
+#cloud-config
+hostname: trihelm-linux
+manage_etc_hosts: true
+users:
+  - name: admin
+    gecos: Panel Lab Admin
+    groups: [sudo, adm]
+    shell: /bin/bash
+    lock_passwd: false
+    sudo: ALL=(ALL:ALL) ALL
+    ssh_authorized_keys:
+      - __SSH_PUBKEY__
+chpasswd:
+  expire: false
+  users:
+    - name: admin
+      password: __PASSWORD__
+      type: text
+ssh_pwauth: false
+disable_root: true
+package_update: false

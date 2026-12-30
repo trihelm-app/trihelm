@@ -1,0 +1,4 @@
+# Static MSVC runtime: the Windows client must start on a clean Windows 11
+# without installing the Visual C++ Redistributable (VCRUNTIME140.dll).
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

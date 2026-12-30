@@ -1,0 +1,48 @@
+- name: ошибка
+  color: d73a4a
+  description: Что-то работает не так, как описано
+- name: улучшение
+  color: a2eeef
+  description: Новая возможность или доработка
+- name: документация
+  color: 0075ca
+  description: README, руководства, комментарии
+- name: интерфейс
+  color: fbca04
+  description: Экраны, панель команд, темы, доступность
+- name: агент
+  color: 1d76db
+  description: trihelm-agent, API, RPC, аутентификация
+- name: клиент
+  color: 5319e7
+  description: Rune desktop-клиент
+- name: веб
+  color: 0e8a16
+  description: Веб-клиент wasm32, HTTPS и обратный прокси
+- name: docker
+  color: 2188ff
+  description: Docker safe profile, Compose, образ
+- name: безопасность
+  color: b60205
+  description: Уязвимости и модель безопасности
+- name: ci
+  color: ededed
+  description: GitHub Actions, сборка, релизы
+- name: зависимости
+  color: 0366d6
+  description: Обновления зависимостей (Dependabot)
+- name: вопрос
+  color: d876e3
+  description: Нужна помощь или уточнение
+- name: хороший первый issue
+  color: 7057ff
+  description: Подходит для первого вклада
+- name: нужна помощь
+  color: 008672
+  description: Приветствуется помощь сообщества
+- name: дубликат
+  color: cfd3d7
+  description: Такой issue или PR уже есть
+- name: не будет сделано
+  color: ffffff
+  description: Не планируется

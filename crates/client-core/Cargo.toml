@@ -1,0 +1,35 @@
+[package]
+name = "trihelm-client-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+trihelm-protocol.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+reqwest.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+rustls.workspace = true
+sha2.workspace = true
+hex.workspace = true
+base64.workspace = true
+thiserror.workspace = true
+anyhow.workspace = true
+ed25519-dalek.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+bytes.workspace = true
+getrandom.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+keyring.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+trihelm-agent = { path = "../agent" }

@@ -1,0 +1,17 @@
+.git
+.gitignore
+.github/*
+!.github/scripts/
+target
+**/target
+client/target
+dist
+design
+docs
+research
+artifacts
+examples
+*.log
+.env
+.env.*
+!.env.example

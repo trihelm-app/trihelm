@@ -1,0 +1,80 @@
+name: Ошибка
+description: Trihelm работает не так, как описано в документации
+labels: [ошибка]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Спасибо, что сообщаете! **Никогда не публикуйте пароль, TOTP-секрет, резервные коды,
+        токены, приватные ключи или неотредактированные логи.** Уязвимости присылайте приватно:
+        https://github.com/trihelm-app/trihelm/security/advisories/new
+  - type: input
+    id: version
+    attributes:
+      label: Версия / коммит
+      description: Версия из настроек, вывода `trihelmctl info` или SHA коммита
+      placeholder: v0.1.0 или SHA коммита
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Как развёрнут агент
+      options:
+        - systemd (agent + helper на хосте)
+        - Docker safe profile
+        - Обратный прокси / ACME перед агентом
+        - Локальная сборка или тестовый стенд
+    validations:
+      required: true
+  - type: dropdown
+    id: client
+    attributes:
+      label: Клиент
+      options:
+        - Rune desktop (Windows)
+        - Rune desktop (Linux/macOS)
+        - Веб-клиент в браузере
+        - trihelmctl
+        - Только API / RPC
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Система
+      description: Дистрибутив и архитектура, например «Debian 13, x86_64» или «Windows 11, x64»
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Что произошло
+      description: Что вы делали, что ожидали увидеть и что увидели на самом деле. Укажите экран или действие.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Как воспроизвести
+      placeholder: |
+        1. Открыть ...
+        2. Нажать ...
+        3. Увидеть ...
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Диагностика
+      description: Отредактированные логи (`journalctl -u trihelm-agent`, `docker compose logs trihelm`), вывод `/api/v1/info`, скриншоты.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Проверка
+      options:
+        - label: Я удалил из отчёта секреты, пароли, токены и личные данные.
+          required: true
+        - label: Это не уязвимость безопасности (уязвимости идут через SECURITY.md).
+          required: true

@@ -1,0 +1,109 @@
+version: 2
+
+updates:
+  - package-ecosystem: cargo
+    open-pull-requests-limit: 1
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    cooldown:
+      default-days: 7
+    rebase-strategy: auto
+    groups:
+      root-crates:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    labels: [зависимости]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: cargo
+    open-pull-requests-limit: 1
+    directory: /client
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    cooldown:
+      default-days: 7
+    rebase-strategy: auto
+    groups:
+      client-crates:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    labels: [зависимости]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: rust-toolchain
+    open-pull-requests-limit: 1
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    cooldown:
+      default-days: 7
+    rebase-strategy: auto
+    labels: [зависимости]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: docker
+    open-pull-requests-limit: 1
+    directory: /deploy/docker
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    cooldown:
+      default-days: 7
+    rebase-strategy: auto
+    labels: [зависимости]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: docker
+    open-pull-requests-limit: 1
+    directory: /deploy/e2e
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    cooldown:
+      default-days: 7
+    rebase-strategy: auto
+    labels: [зависимости]
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: github-actions
+    open-pull-requests-limit: 1
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: UTC
+    cooldown:
+      default-days: 7
+    rebase-strategy: auto
+    groups:
+      actions:
+        patterns: ["*"]
+    labels: [зависимости]
+    commit-message:
+      prefix: chore
+      include: scope

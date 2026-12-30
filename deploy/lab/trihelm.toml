@@ -1,0 +1,42 @@
+name = "trihelm-lab"
+bind = "0.0.0.0:9443"
+health_bind = "127.0.0.1:8788"
+data_dir = "/var/lib/trihelm"
+log_dir = "/var/log/trihelm"
+
+[auth]
+access_ttl_s = 900
+refresh_ttl_s = 5184000
+mfa_ticket_ttl_s = 300
+pairing_ttl_s = 300
+ws_ticket_ttl_s = 30
+step_up_ttl_s = 300
+argon2_m_cost_kib = 4096
+argon2_t_cost = 1
+argon2_p_cost = 1
+max_failures_before_lock = 5
+max_verify_attempts = 5
+min_password_len = 12
+auth_rate_per_min = 6000
+auth_burst = 6000
+
+[monitor]
+enabled = true
+interval_ms = 1000
+ring_len = 900
+history_1m_days = 7
+history_1h_days = 90
+proc_limit = 200
+
+[terminal]
+enabled = true
+max_sessions = 8
+detach_ttl_s = 60
+ring_bytes = 262144
+cwd = "/home/admin"
+
+[tls]
+enabled = true
+
+[updates]
+dir = "/shared/updates"

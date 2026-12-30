@@ -1,0 +1,12 @@
+---
+- name: Restart trihelm-agent
+  ansible.builtin.systemd:
+    name: trihelm-agent.service
+    state: restarted
+    daemon_reload: true
+
+- name: Restart trihelm-helper
+  ansible.builtin.systemd:
+    name: trihelm-helper.service
+    state: restarted
+    daemon_reload: true

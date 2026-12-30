@@ -1,0 +1,24 @@
+[package]
+name = "trihelm-testkit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "trihelm-e2e-client"
+path = "src/main.rs"
+
+[[bin]]
+name = "trihelm-lab-probe"
+path = "src/lab_probe.rs"
+
+[dependencies]
+trihelm-protocol.workspace = true
+trihelm-client-core.workspace = true
+trihelm-agent = { path = "../agent" }
+tokio.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+hex.workspace = true
+ed25519-dalek.workspace = true
+rustls.workspace = true

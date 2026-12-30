@@ -1,0 +1,53 @@
+# Trihelm agent configuration rendered by Ansible (secrets are NOT stored here).
+
+name = "server"
+bind = "{{ trihelm_bind }}"
+health_bind = "{{ trihelm_health_bind }}"
+data_dir = "/var/lib/trihelm"
+log_dir = "/var/log/trihelm"
+helper_socket = "{{ trihelm_helper_socket }}"
+web_dir = "{{ trihelm_web_dir }}"
+
+[files]
+# Empty path in fs.list resolves to the first root; responses include roots.
+roots = [{% for root in trihelm_files_roots %}"{{ root }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+
+[auth]
+access_ttl_s = 900
+refresh_ttl_s = 5184000
+mfa_ticket_ttl_s = 300
+pairing_ttl_s = 300
+ws_ticket_ttl_s = 30
+step_up_ttl_s = 300
+argon2_m_cost_kib = 65536
+argon2_t_cost = 3
+argon2_p_cost = 1
+max_failures_before_lock = 5
+max_verify_attempts = 5
+min_password_len = 12
+auth_rate_per_min = 120
+auth_burst = 60
+
+[monitor]
+enabled = true
+interval_ms = 1000
+ring_len = 900
+history_1m_days = 7
+history_1h_days = 90
+proc_limit = 200
+
+[terminal]
+enabled = true
+max_sessions = 8
+detach_ttl_s = 60
+ring_bytes = 262144
+cwd = "/home/admin"
+scrollback = 5000
+
+[tls]
+enabled = true
+san_ips = [{% for ip in trihelm_san_ips %}"{{ ip }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+san_dns = [{% for d in trihelm_san_dns %}"{{ d }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+
+[updates]
+dir = "{{ trihelm_updates_dir }}"

@@ -1,0 +1,49 @@
+name: trihelm-vms
+
+services:
+  linux:
+    build:
+      context: .
+      dockerfile: linux-runner.Dockerfile
+    image: trihelm-vm-linux:local
+    container_name: trihelm-vm-linux
+    hostname: trihelm-vm-linux
+    mem_limit: 5g
+    devices:
+      - /dev/kvm
+    ports:
+      - "127.0.0.1:19444:19444"
+      - "127.0.0.1:22022:22022"
+    volumes:
+      # Lab state and secrets live under /var/lib/trihelm-lab, outside the repository.
+      - ${TRIHELM_VM_DIR:-/var/lib/trihelm-lab}/linux:/vm
+    restart: "no"
+    stop_grace_period: 2m
+
+  windows:
+    # Verified 2026-12-21: dockurr/windows:6.06 index digest.
+    image: dockurr/windows:6.06@sha256:16fd7c39a3e48bb946d29c59dc6015942e5b900a1fa5d7e5552053bfc48ee2ea
+    container_name: trihelm-vm-windows
+    hostname: trihelm-vm-windows
+    environment:
+      VERSION: "11l"
+      RAM_SIZE: "6G"
+      CPU_CORES: "6"
+      DISK_SIZE: "64G"
+      USERNAME: "admin"
+      PASSWORD: "${TRIHELM_LAB_PASSWORD:?задайте TRIHELM_LAB_PASSWORD или запускайте через .github/scripts/vm-lab.sh}"
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "127.0.0.1:8017:8006"
+      - "127.0.0.1:2233:22"
+      - "127.0.0.1:13399:3389"
+    volumes:
+      - ${TRIHELM_VM_DIR:-/var/lib/trihelm-lab}/windows:/storage
+      - ${TRIHELM_VM_DIR:-/var/lib/trihelm-lab}/oem:/oem
+      - ${TRIHELM_VM_DIR:-/var/lib/trihelm-lab}/shared:/shared
+    restart: "no"
+    stop_grace_period: 2m

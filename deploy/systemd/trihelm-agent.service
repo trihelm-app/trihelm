@@ -1,0 +1,41 @@
+[Unit]
+Description=Trihelm home-server agent
+Documentation=https://github.com/trihelm-app/trihelm
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=admin
+Group=admin
+ExecStart=/opt/trihelm/bin/trihelm-agent serve --config /etc/trihelm/trihelm.toml
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=15
+KillMode=mixed
+
+# /var/lib/trihelm and /var/log/trihelm are provisioned (created, owned and chmodded
+# 0700) by deploy/scripts/install.sh and the Ansible role instead. Do NOT use
+# StateDirectory=/LogsDirectory= here: systemd implements them with a private
+# mount namespace, making rename() between /home/admin and Trihelm state fail with
+# EXDEV even when both live on the same filesystem.
+
+# The terminal is deliberately a full admin shell with sudo (the owner updates the
+# server and restarts services from it). Therefore NoNewPrivileges, RestrictSUIDSGID,
+# CapabilityBoundingSet, ProtectSystem and similar sandboxing that would block
+# sudo/apt/dpkg/systemctl MUST stay off for this unit. The agent process itself runs
+# as the unprivileged user admin; only commands typed by the authenticated owner
+# escalate through sudo with the OS password.
+NoNewPrivileges=no
+# PrivateTmp=yes and RestrictAddressFamilies below also apply to terminal child
+# processes: /tmp and /var/tmp are private to the service (not the host /tmp),
+# and AF_PACKET is blocked (tcpdump needs AF_PACKET + CAP_NET_RAW; run it over
+# SSH on the host instead, or relax this unit deliberately).
+PrivateTmp=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+UMask=0022
+
+[Install]
+WantedBy=multi-user.target

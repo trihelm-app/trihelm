@@ -1,0 +1,55 @@
+name: trihelm
+
+# Trihelm agent in Docker (safe profile).
+# 1. Set TRIHELM_UID/TRIHELM_GID/DOCKER_GID in .env to match the host admin user and docker group.
+# 2. Optional: set TRIHELM_TLS_SAN_IPS=192.0.2.10 before first start.
+# 3. Initialize once: docker compose run --rm trihelm init
+# 4. Start: docker compose up -d
+#
+# Existing Panel .env files keep working through legacy fallbacks below.
+#
+# Capabilities: Docker, files (mounted roots), monitor/network/resources (container view),
+# terminal (container shell), pairing/updates. Host systemd services and nftables firewall
+# stay disabled in this profile; see deploy/docker/README.md.
+
+services:
+  trihelm:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile
+      args:
+        TRIHELM_UID: ${TRIHELM_UID:-${PANEL_UID:-1000}}
+        TRIHELM_GID: ${TRIHELM_GID:-${PANEL_GID:-1000}}
+    image: trihelm:local
+    container_name: trihelm
+    hostname: ${TRIHELM_HOSTNAME:-${PANEL_HOSTNAME:-trihelm}}
+    restart: unless-stopped
+    ports:
+      - "${TRIHELM_PORT:-9443}:9443"
+    environment:
+      TRIHELM_CONFIG: /etc/trihelm/trihelm.toml
+      TRIHELM_NAME: ${TRIHELM_NAME:-${PANEL_NAME:-server}}
+      TRIHELM_FILES_ROOTS: ${TRIHELM_FILES_ROOTS:-${PANEL_FILES_ROOTS:-/home/admin}}
+      TRIHELM_TLS_SAN_IPS: ${TRIHELM_TLS_SAN_IPS:-${PANEL_TLS_SAN_IPS:-}}
+      TRIHELM_TLS_SAN_DNS: ${TRIHELM_TLS_SAN_DNS:-${PANEL_TLS_SAN_DNS:-}}
+      # Rune web client served from the image at /; set empty to disable.
+      TRIHELM_WEB_DIR: ${TRIHELM_WEB_DIR-${PANEL_WEB_DIR-/usr/share/trihelm/web}}
+    volumes:
+      - trihelm-data:/var/lib/trihelm
+      # Mount file roots at the same paths configured in [files].roots.
+      - ${TRIHELM_FILES_HOST:-${PANEL_FILES_HOST:-/home/admin}}:/home/admin
+      - /var/run/docker.sock:/var/run/docker.sock
+      # Optional host helper socket (system services/firewall actions):
+      # - /run/trihelm/helper.sock:/run/trihelm/helper.sock
+    group_add:
+      - "${TRIHELM_DOCKER_GID:-${DOCKER_GID:-999}}"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8788'"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    stop_grace_period: 15s
+
+volumes:
+  trihelm-data:

@@ -1,0 +1,94 @@
+# Trihelm agent configuration (secrets are NOT stored here).
+# TLS certificate and master.key live in data_dir (0600, admin:admin).
+
+name = "server"
+bind = "0.0.0.0:9443"
+health_bind = "127.0.0.1:8788"
+# Active plain HTTP API listener for OpenTunnel: serves the same API/router and
+# requires the same auth as the TLS listener (no Host/IP/loopback trust).
+# Loopback-only (127.0.0.0/8 or ::1) with a non-zero port; non-loopback values
+# are rejected at startup; disabled when unset. The OpenTunnel tunnel itself is
+# not part of this build.
+# loopback_bind = "127.0.0.1:8787"
+data_dir = "/var/lib/trihelm"
+log_dir = "/var/log/trihelm"
+# Compiled Rune web client served by the same agent at https://<host>:9443/.
+# install.sh copies dist/web here when present; remove/comment to disable the web UI.
+web_dir = "/opt/trihelm/web"
+# Unix socket of the root trihelm-helper (systemd socket activation,
+# 0660 root:admin). Used for system-scope service actions and firewall
+# nftables apply/read after step-up; an unavailable helper surfaces a clear
+# "trihelm-helper недоступен" error.
+helper_socket = "/run/trihelm/helper.sock"
+
+# Firewall has no separate section: rules, revision and pending confirm-to-keep
+# transaction live in <data_dir>/firewall.json (0600), persisted before nft apply
+# and confirmed within 60 seconds (otherwise the previous ruleset is restored).
+# Protected ports are always 22, 8787, 8788 and 9443 plus bind, health_bind and
+# loopback_bind ports from this file; trihelm-helper validates table ownership
+# (managed-by:trihelm) and the pre_guard loopback/established exceptions.
+# Saved SSH profiles (no passwords/secrets) live in <data_dir>/ssh_profiles.json
+# (0600) and are managed via terminal.profiles.* / trihelmctl ssh list|add|rm.
+
+
+# Embedded OpenTunnel remote access (toggle in Settings → Удалённый доступ). The identity
+# and state live under <data_dir>/opentunnel; no inbound ports are opened.
+# [opentunnel]
+# api = "https://opentunnel.xyz"       # optional self-hosted API
+# ca_cert = "/etc/ssl/opentunnel.pem"  # optional extra CA
+# profile = "trihelm"
+# route_name = ""                      # empty = random 16-hex route
+
+[files]
+# Allowed roots for the file browser/operations (canonicalized; symlink escapes,
+# panel state and keys, /etc/trihelm, /proc, /root, .ssh, .gnupg and
+# .config/panel stay denied). Empty list means the agent user's HOME.
+# fs.list with an empty path lists the first root; responses include `roots`.
+# Destructive ops (delete/trash delete/empty) and overwrite move/copy require
+# step-up TOTP; overwrite is transactional and trash moves are cross-FS safe.
+# Override with colon-separated TRIHELM_FILES_ROOTS.
+roots = ["/home/admin"]
+
+[auth]
+access_ttl_s = 900
+refresh_ttl_s = 5184000
+mfa_ticket_ttl_s = 300
+pairing_ttl_s = 300
+ws_ticket_ttl_s = 30
+step_up_ttl_s = 300
+argon2_m_cost_kib = 65536
+argon2_t_cost = 3
+argon2_p_cost = 1
+max_failures_before_lock = 5
+max_verify_attempts = 5
+min_password_len = 12
+auth_rate_per_min = 120
+auth_burst = 60
+
+[monitor]
+enabled = true
+interval_ms = 1000
+ring_len = 900
+history_1m_days = 7
+history_1h_days = 90
+proc_limit = 200
+primary_iface = ""
+
+[terminal]
+enabled = true
+max_sessions = 8
+detach_ttl_s = 60
+ring_bytes = 262144
+cwd = "/home/admin"
+scrollback = 5000
+
+[tls]
+enabled = true
+san_ips = ["192.0.2.10"]
+san_dns = ["server"]
+
+[updates]
+# Directory with latest.json and signed client packages; served at /updates/.
+dir = "/var/lib/trihelm/updates"
+# GitHub repository for signed releases (one-click server/client updates)
+github_repo = "trihelm-app/trihelm"

@@ -1,0 +1,27 @@
+services:
+  agent:
+    build:
+      context: ../..
+      dockerfile: deploy/e2e/agent.Dockerfile
+    hostname: trihelm-agent
+    networks:
+      - trihelm-e2e
+    volumes:
+      - shared:/shared
+  client-test:
+    build:
+      context: ../..
+      dockerfile: deploy/e2e/client.Dockerfile
+    depends_on:
+      - agent
+    networks:
+      - trihelm-e2e
+    volumes:
+      - shared:/shared
+
+networks:
+  trihelm-e2e:
+    driver: bridge
+
+volumes:
+  shared:

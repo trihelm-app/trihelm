@@ -1,0 +1,432 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build, sign and checksum artifacts without creating a GitHub release"
+        type: boolean
+        default: true
+      version:
+        description: "Version for manual dry-run (ignored for tag pushes; X.Y.Z or X.Y.Z-pre)"
+        type: string
+        default: "0.1.0-dev"
+      notes:
+        description: "Release notes for latest.json (default: Обновление Trihelm <version>)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  web:
+    name: Web client bundle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pin SOURCE_DATE_EPOCH
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Install Rust 1.99.1 with wasm32 target
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (v1), 2026-12-10
+        with:
+          toolchain: "1.99.1"
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "client -> target"
+      - name: Install wasm-bindgen CLI 0.2.130
+        run: cargo +1.99.1 install wasm-bindgen-cli --version 0.2.130 --locked
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            if [ "$TAG" = "v" ] || [ -z "$VERSION" ]; then
+              echo "::error::некорректный тег $TAG"; exit 1
+            fi
+          else
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION:-0.1.0-dev}"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::некорректная версия: $VERSION"; exit 1
+          fi
+          echo "TRIHELM_BUILD_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Build Rune web bundle
+        env:
+          RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/build --remap-path-prefix=/home/runner=/build/home"
+        run: ./.github/scripts/web-build.sh --out dist/web
+      - name: Verify web bundle
+        run: |
+          set -euo pipefail
+          test -s dist/web/index.html
+          test -s dist/web/app.js
+          test -s dist/web/app_bg.wasm
+          grep -q '<title>Trihelm</title>' dist/web/index.html
+          ! grep -q '__JS_HASH__' dist/web/index.html
+          ! grep -q '__WASM_HASH__' dist/web/index.html
+          test -s dist/web/app_bg.wasm.gz
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trihelm-web
+          path: dist/web
+          if-no-files-found: error
+
+  linux:
+    name: Linux server binaries
+    needs: [web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pin SOURCE_DATE_EPOCH
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Install Rust 1.100.1
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (v1), 2026-12-10
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ". -> target"
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            if [ "$TAG" = "v" ] || [ -z "$VERSION" ]; then
+              echo "::error::некорректный тег $TAG"; exit 1
+            fi
+          else
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION:-0.1.0-dev}"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::некорректная версия: $VERSION"; exit 1
+          fi
+          echo "TRIHELM_BUILD_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Build release binaries
+        env:
+          RUSTFLAGS: "--remap-path-prefix=${{ github.workspace }}=/build --remap-path-prefix=/home/runner=/build/home"
+        run: cargo +1.100.1 build --release --locked -p trihelm-agent -p trihelm-helper -p trihelmctl
+      - name: Download web client bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trihelm-web
+          path: dist/trihelm-web
+      - name: Package deterministic server archive
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          DIR="dist/trihelm-server-linux-x64-v${VERSION}"
+          rm -rf "$DIR"
+          mkdir -p "$DIR/deploy/systemd" "$DIR/deploy/scripts" "$DIR/docs"
+          install -m 0755 target/release/trihelm-agent target/release/trihelm-helper target/release/trihelmctl "$DIR/"
+          cp -R dist/trihelm-web "$DIR/web"
+          chmod -R a+rX "$DIR/web"
+          cp LICENSE "$DIR/"
+          cp .github/README.md "$DIR/README.md"
+          cp .github/README.en.md "$DIR/README.en.md"
+          cp .github/CHANGELOG.md "$DIR/CHANGELOG.md"
+          cp .github/SECURITY.md "$DIR/SECURITY.md"
+          cp deploy/trihelm.toml "$DIR/deploy/trihelm.toml"
+          cp deploy/systemd/trihelm-agent.service deploy/systemd/trihelm-helper.service deploy/systemd/trihelm-helper.socket "$DIR/deploy/systemd/"
+          cp deploy/scripts/install.sh "$DIR/deploy/scripts/install.sh"
+          chmod 0755 "$DIR/deploy/scripts/install.sh"
+          cp docs/RUNBOOK.md docs/DEPLOYMENT.md "$DIR/docs/"
+          chmod -R u+rwX,go+rX,go-w "$DIR"
+          python3 .github/scripts/release_archive.py tar dist/trihelm-server-linux-x64.tar.gz "$DIR"
+          tar -tzf dist/trihelm-server-linux-x64.tar.gz | head -20
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trihelm-server-linux-x64
+          path: dist/trihelm-server-linux-x64.tar.gz
+          if-no-files-found: error
+
+  windows:
+    name: Windows desktop client and installer
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      WIN_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+      WIN_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+      DRY_RUN_INPUT: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pin SOURCE_DATE_EPOCH
+        shell: pwsh
+        run: |
+          "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Resolve version
+        id: version
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $tag = $env:GITHUB_REF_NAME
+            $v = $tag -replace '^v',''
+            if (-not $v -or $tag -eq 'v') { throw "invalid tag $tag" }
+          } else {
+            $v = "${{ inputs.version }}"
+            if (-not $v) { $v = '0.1.0-dev' }
+          }
+          if ($v -notmatch '^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$') { throw "invalid version $v" }
+          "TRIHELM_BUILD_VERSION=$v" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Install Rust 1.99.1
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (v1), 2026-12-10
+        with:
+          toolchain: "1.99.1"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "client -> target"
+      - name: Build client
+        working-directory: client
+        run: cargo +1.99.1 build --release --locked
+      - name: Sign client executable (optional Authenticode)
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          $exe = "client\target\release\trihelm.exe"
+          if ($env:WIN_CERT_PFX_BASE64) {
+            $pfx = Join-Path $env:RUNNER_TEMP "trihelm-sign.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_PFX_BASE64))
+            try {
+              & signtool sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $pfx /p $env:WIN_CERT_PASSWORD $exe
+              if ($LASTEXITCODE -ne 0) { throw "signtool failed for trihelm.exe" }
+            } finally {
+              Remove-Item -Force -ErrorAction SilentlyContinue $pfx
+            }
+          } else {
+            Write-Warning "Authenticode certificate secrets are absent; building an unsigned client (update manifest and SHA-256 still protect the release)."
+          }
+      - name: Package portable zip (deterministic)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifacts\portable | Out-Null
+          Copy-Item client\target\release\trihelm.exe artifacts\portable\trihelm.exe
+          Copy-Item deploy\windows\README.txt artifacts\portable\README.txt
+          Copy-Item .github\README.md artifacts\portable\README.md
+          Copy-Item LICENSE artifacts\portable\LICENSE
+          Copy-Item .github\CHANGELOG.md artifacts\portable\CHANGELOG.md
+          python .github\scripts\release_archive.py zip artifacts\trihelm-windows-x64.zip artifacts\portable --no-root
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "choco install innosetup failed" }
+          }
+      - name: Build installer
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $iscc = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            $candidates = @(
+              "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+              "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+            )
+            foreach ($c in $candidates) {
+              if (Test-Path $c) { $iscc = Get-Item $c; break }
+            }
+          }
+          if (-not $iscc) { throw "ISCC.exe not found" }
+          $version = $env:VERSION
+          $root = (Get-Location).Path
+          & $iscc.Source "/DMyAppVersion=$version" `
+            "/DSourceExe=$root\artifacts\portable\trihelm.exe" `
+            "/DSourceReadme=$root\deploy\windows\README.txt" `
+            "/DSourceRootReadme=$root\.github\README.md" `
+            "/DSourceLicense=$root\LICENSE" `
+            "$root\deploy\windows\trihelm.iss"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
+          if (-not (Test-Path "artifacts\trihelm-setup-x64.exe")) { throw "installer not produced" }
+      - name: Sign installer (optional Authenticode)
+        shell: pwsh
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          $exe = "artifacts\trihelm-setup-x64.exe"
+          if ($env:WIN_CERT_PFX_BASE64) {
+            $pfx = Join-Path $env:RUNNER_TEMP "trihelm-sign.pfx"
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WIN_CERT_PFX_BASE64))
+            try {
+              & signtool sign /fd SHA256 /td SHA256 /tr "http://timestamp.digicert.com" /f $pfx /p $env:WIN_CERT_PASSWORD $exe
+              if ($LASTEXITCODE -ne 0) { throw "signtool failed for installer" }
+            } finally {
+              Remove-Item -Force -ErrorAction SilentlyContinue $pfx
+            }
+          } else {
+            Write-Warning "Authenticode certificate secrets are absent; building an unsigned installer."
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trihelm-windows-exe
+          path: artifacts/portable/trihelm.exe
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trihelm-windows-x64
+          path: artifacts/trihelm-windows-x64.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trihelm-windows-installer
+          path: artifacts/trihelm-setup-x64.exe
+          if-no-files-found: error
+
+  assemble:
+    name: Checksums and signature
+    needs: [web, linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      DRY_RUN_INPUT: ${{ inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pin SOURCE_DATE_EPOCH
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Install Rust 1.100.1 for signing tool
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master (v1), 2026-12-10
+        with:
+          toolchain: "1.100.1"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: ". -> target"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trihelm-web
+          path: artifacts/web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trihelm-server-linux-x64
+          path: artifacts/linux
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trihelm-windows-x64
+          path: artifacts/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trihelm-windows-installer
+          path: artifacts/windows-installer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trihelm-windows-exe
+          path: artifacts/windows-exe
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE:-}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            if [ "$TAG" = "v" ] || [ -z "$VERSION" ]; then
+              echo "::error::некорректный тег $TAG"; exit 1
+            fi
+          else
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION:-0.1.0-dev}"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([+-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::некорректная версия: $VERSION"; exit 1
+          fi
+          echo "TRIHELM_BUILD_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Assemble release directory, checksums and signature
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          NOTES: ${{ inputs.notes }}
+          TRIHELM_UPDATE_SIGNING_KEY: ${{ secrets.TRIHELM_RELEASE_SIGNING_KEY }}
+          TRIHELM_UPDATE_SIGNING_KEY_FILE: ""
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp artifacts/linux/trihelm-server-linux-x64.tar.gz release/
+          cp artifacts/windows/trihelm-windows-x64.zip release/
+          cp artifacts/windows-installer/trihelm-setup-x64.exe release/
+          python3 .github/scripts/release_archive.py tar release/trihelm-web.tar.gz artifacts/web --no-root
+          chmod -R a+rX release
+          manifest_notes="${NOTES:-Обновление Trihelm $VERSION}"
+          RELEASE_KEY="${TRIHELM_UPDATE_SIGNING_KEY:-}"
+          if [ -z "$RELEASE_KEY" ] && [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${DRY_RUN_INPUT:-}" = "true" ]; then
+            export TRIHELM_UPDATE_EPHEMERAL=1
+          fi
+          ./.github/scripts/make-update.sh artifacts/windows-exe/trihelm.exe "$VERSION" release "$manifest_notes"
+          unset TRIHELM_UPDATE_SIGNING_KEY TRIHELM_UPDATE_EPHEMERAL TRIHELM_UPDATE_SIGNING_KEY_FILE
+          (
+            cd release
+            LC_ALL=C sha256sum *.tar.gz *.zip *.exe latest.json | LC_ALL=C sort -k2 > SHA256SUMS
+            cat SHA256SUMS
+          )
+          EXTRA=""
+          if [ "${GITHUB_EVENT_NAME:-}" = "workflow_dispatch" ] && [ "${DRY_RUN_INPUT:-}" = "true" ]; then
+            EXTRA="--dry-run"
+          fi
+          TRIHELM_RELEASE_SIGNING_KEY="$RELEASE_KEY" ./.github/scripts/sign-release.sh release/SHA256SUMS $EXTRA
+          unset RELEASE_KEY
+          (
+            cd release
+            sha256sum -c SHA256SUMS
+            cat SHA256SUMS.sig | head -c 16; echo "… (signature length $(wc -c < SHA256SUMS.sig) bytes)"
+          )
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trihelm-release
+          path: release
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub release
+    if: startsWith(github.ref, 'refs/tags/v') && !inputs.dry_run
+    needs: [assemble]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: trihelm-release
+          path: release
+      - name: Verify checksums and signature presence
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c SHA256SUMS
+          test -s SHA256SUMS.sig
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --generate-notes --title "Trihelm $TAG"
+          for file in release/*; do
+            gh release upload "$TAG" "$file" --clobber
+          done

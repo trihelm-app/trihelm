@@ -1,0 +1,20 @@
+{
+  "id": "hello",
+  "name": "Hello plugin",
+  "version": "0.1.0",
+  "description": "Example external Trihelm plugin: read-only greeting and mutating echo.",
+  "executable": "run.sh",
+  "timeout_ms": 2000,
+  "methods": [
+    {
+      "name": "greet",
+      "description": "Return a greeting for params.name (read-only)",
+      "read_only": true
+    },
+    {
+      "name": "echo",
+      "description": "Echo params back with plugin metadata (mutating example)",
+      "read_only": false
+    }
+  ]
+}

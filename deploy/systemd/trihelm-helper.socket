@@ -1,0 +1,14 @@
+[Unit]
+Description=Trihelm privileged helper socket
+Documentation=https://github.com/trihelm-app/trihelm
+
+[Socket]
+ListenStream=/run/trihelm/helper.sock
+SocketMode=0660
+SocketUser=root
+SocketGroup=admin
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

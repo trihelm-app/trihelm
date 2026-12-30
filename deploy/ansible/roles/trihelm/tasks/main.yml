@@ -1,0 +1,140 @@
+---
+- name: Check binaries exist on controller
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+  delegate_to: localhost
+  become: false
+  loop:
+    - { name: trihelm-agent, path: "{{ trihelm_binary_src }}" }
+    - { name: trihelm-helper, path: "{{ trihelm_helper_binary_src }}" }
+  register: trihelm_bin_stat
+
+- name: Fail when a binary is missing
+  ansible.builtin.fail:
+    msg: "Соберите бинари: cargo build --release --locked -p trihelm-agent -p trihelm-helper (нет {{ item.item.path }})"
+  when: not item.stat.exists
+  loop: "{{ trihelm_bin_stat.results }}"
+
+- name: Ensure nftables is installed for firewall apply
+  ansible.builtin.apt:
+    name: nftables
+    state: present
+
+- name: Ensure directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    mode: "{{ item.mode }}"
+    owner: "{{ item.owner }}"
+    group: "{{ item.group }}"
+  loop:
+    - { path: /opt/trihelm/bin, mode: "0755", owner: root, group: root }
+    - { path: "{{ trihelm_web_dir }}", mode: "0755", owner: root, group: root }
+    - { path: /etc/trihelm, mode: "0755", owner: root, group: root }
+    - { path: /var/lib/trihelm, mode: "0700", owner: admin, group: admin }
+    - { path: /var/log/trihelm, mode: "0700", owner: admin, group: admin }
+    - { path: "{{ trihelm_updates_dir }}", mode: "0750", owner: admin, group: admin }
+
+- name: Install trihelm-agent binary
+  ansible.builtin.copy:
+    src: "{{ trihelm_binary_src }}"
+    dest: /opt/trihelm/bin/trihelm-agent
+    mode: "0755"
+    owner: root
+    group: root
+  notify: Restart trihelm-agent
+
+- name: Install trihelm-helper binary
+  ansible.builtin.copy:
+    src: "{{ trihelm_helper_binary_src }}"
+    dest: /opt/trihelm/bin/trihelm-helper
+    mode: "0755"
+    owner: root
+    group: root
+  notify: Restart trihelm-helper
+
+- name: Install web client bundle
+  ansible.builtin.copy:
+    src: "{{ trihelm_web_bundle_src }}/"
+    dest: "{{ trihelm_web_dir }}"
+    owner: root
+    group: root
+    directory_mode: "0755"
+    mode: "0644"
+  when: trihelm_web_bundle_src | length > 0
+
+- name: Symlink CLI and helper binaries
+  ansible.builtin.file:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    state: link
+  loop:
+    - { src: /opt/trihelm/bin/trihelm-agent, dest: /usr/local/bin/trihelm-agent }
+    - { src: /opt/trihelm/bin/trihelm-agent, dest: /usr/local/bin/trihelm }
+    - { src: /opt/trihelm/bin/trihelm-helper, dest: /usr/local/bin/trihelm-helper }
+
+- name: Check existing config
+  ansible.builtin.stat:
+    path: /etc/trihelm/trihelm.toml
+  register: trihelm_cfg
+
+- name: Render config (only when missing)
+  ansible.builtin.template:
+    src: trihelm.toml.j2
+    dest: /etc/trihelm/trihelm.toml
+    mode: "0640"
+    owner: root
+    group: admin
+  when: not trihelm_cfg.stat.exists
+  notify: Restart trihelm-agent
+
+- name: Enforce config ownership and mode without replacing content
+  ansible.builtin.file:
+    path: /etc/trihelm/trihelm.toml
+    state: file
+    mode: "0640"
+    owner: root
+    group: admin
+
+- name: Install trihelm-agent systemd unit
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../systemd/trihelm-agent.service"
+    dest: /etc/systemd/system/trihelm-agent.service
+    mode: "0644"
+  notify: Restart trihelm-agent
+
+- name: Install trihelm-helper systemd service
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../systemd/trihelm-helper.service"
+    dest: /etc/systemd/system/trihelm-helper.service
+    mode: "0644"
+  notify: Restart trihelm-helper
+
+- name: Install trihelm-helper systemd socket
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../systemd/trihelm-helper.socket"
+    dest: /etc/systemd/system/trihelm-helper.socket
+    mode: "0644"
+  notify: Restart trihelm-helper
+
+- name: Enable linger for admin user services
+  ansible.builtin.command:
+    cmd: loginctl enable-linger admin
+    creates: /var/lib/systemd/linger/admin
+
+- name: Enable and start trihelm-helper socket
+  ansible.builtin.systemd:
+    name: trihelm-helper.socket
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Flush restart handlers before final enable/start
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start trihelm-agent
+  ansible.builtin.systemd:
+    name: trihelm-agent.service
+    enabled: true
+    state: started
+    daemon_reload: true
