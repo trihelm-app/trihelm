@@ -4,6 +4,11 @@ All notable user-visible changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.1 — 2026-12-31
+
+Maintenance release with no functional changes. Published to verify the signed one-click
+update from 0.1.0.
+
 ## 0.1.0 — 2026-12-31
 
 First public release: agent (monitoring, terminal, Docker/Compose, services, files, network,
