@@ -1,4 +1,4 @@
-# Panel lab interactive-session helper (non-elevated task TrihelmGui).
+# Trihelm lab interactive-session helper (non-elevated task TrihelmGui).
 # Runs in the logged-in admin desktop session and executes cmd scripts dropped in
 # $LabDir (default C:\TrihelmLab): for each run-<job>.flag it derives <job> from the
 # filename, validates ^[A-Za-z0-9._-]+$, ignores flag content and runs only
@@ -12,7 +12,7 @@ Add-Type -AssemblyName System.Drawing
 Add-Type @"
 using System;
 using System.Runtime.InteropServices;
-public static class PanelNative {
+public static class TrihelmNative {
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hWnd);
@@ -28,47 +28,47 @@ public static class PanelNative {
 }
 "@
 
-[PanelNative]::SetProcessDPIAware() | Out-Null
-$script:PanelPid = $null
+[TrihelmNative]::SetProcessDPIAware() | Out-Null
+$script:TrihelmPid = $null
 $script:LastClientOrigin = $null
 
-function Get-PanelProcess {
-    $p = Get-Process panel -ErrorAction SilentlyContinue |
+function Get-TrihelmProcess {
+    $p = Get-Process trihelm -ErrorAction SilentlyContinue |
         Where-Object { $_.MainWindowHandle -ne 0 } |
         Select-Object -First 1
     if (-not $p) { throw 'trihelm.exe window not found' }
     return $p
 }
 
-function Focus-Panel {
-    $p = Get-PanelProcess
+function Focus-Trihelm {
+    $p = Get-TrihelmProcess
     $h = $p.MainWindowHandle
-    [PanelNative]::ShowWindow($h, 9) | Out-Null
+    [TrihelmNative]::ShowWindow($h, 9) | Out-Null
     try {
         $ws = New-Object -ComObject WScript.Shell
         $ws.AppActivate($p.Id) | Out-Null
     } catch {}
-    [PanelNative]::SetForegroundWindow($h) | Out-Null
+    [TrihelmNative]::SetForegroundWindow($h) | Out-Null
     Start-Sleep -Milliseconds 180
     return $p
 }
 
-function Fit-Panel {
+function Fit-Trihelm {
     param([int]$Width = 1280, [int]$Height = 800)
-    $p = Focus-Panel
+    $p = Focus-Trihelm
     $h = $p.MainWindowHandle
-    $wr = [PanelNative+RECT]::new()
-    $cr = [PanelNative+RECT]::new()
-    [PanelNative]::GetWindowRect($h, [ref]$wr) | Out-Null
-    [PanelNative]::GetClientRect($h, [ref]$cr) | Out-Null
+    $wr = [TrihelmNative+RECT]::new()
+    $cr = [TrihelmNative+RECT]::new()
+    [TrihelmNative]::GetWindowRect($h, [ref]$wr) | Out-Null
+    [TrihelmNative]::GetClientRect($h, [ref]$cr) | Out-Null
     $extraW = ($wr.Right - $wr.Left) - ($cr.Right - $cr.Left)
     $extraH = ($wr.Bottom - $wr.Top) - ($cr.Bottom - $cr.Top)
-    [PanelNative]::MoveWindow($h, 0, 0, $Width + $extraW, $Height + $extraH, $true) | Out-Null
+    [TrihelmNative]::MoveWindow($h, 0, 0, $Width + $extraW, $Height + $extraH, $true) | Out-Null
     Start-Sleep -Milliseconds 350
-    [PanelNative]::GetClientRect($h, [ref]$cr) | Out-Null
-    $pt = [PanelNative+POINT]::new()
+    [TrihelmNative]::GetClientRect($h, [ref]$cr) | Out-Null
+    $pt = [TrihelmNative+POINT]::new()
     $pt.X = 0; $pt.Y = 0
-    [PanelNative]::ClientToScreen($h, [ref]$pt) | Out-Null
+    [TrihelmNative]::ClientToScreen($h, [ref]$pt) | Out-Null
     $script:LastClientOrigin = $pt
     [pscustomobject]@{
         hwnd = $h
@@ -80,33 +80,33 @@ function Fit-Panel {
 }
 
 function Get-ClientOrigin {
-    $p = Get-PanelProcess
+    $p = Get-TrihelmProcess
     $h = $p.MainWindowHandle
-    $pt = [PanelNative+POINT]::new()
+    $pt = [TrihelmNative+POINT]::new()
     $pt.X = 0; $pt.Y = 0
-    [PanelNative]::ClientToScreen($h, [ref]$pt) | Out-Null
+    [TrihelmNative]::ClientToScreen($h, [ref]$pt) | Out-Null
     return $pt
 }
 
 function Click-Client {
     param([int]$X, [int]$Y, [int]$PauseMs = 220)
-    Focus-Panel | Out-Null
+    Focus-Trihelm | Out-Null
     $pt = Get-ClientOrigin
     $sx = $pt.X + $X
     $sy = $pt.Y + $Y
-    [PanelNative]::SetCursorPos($sx, $sy) | Out-Null
+    [TrihelmNative]::SetCursorPos($sx, $sy) | Out-Null
     Start-Sleep -Milliseconds 60
-    [PanelNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
+    [TrihelmNative]::mouse_event(0x0002, 0, 0, 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 60
-    [PanelNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
+    [TrihelmNative]::mouse_event(0x0004, 0, 0, 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds $PauseMs
 }
 
 function Move-Client {
     param([int]$X, [int]$Y)
-    Focus-Panel | Out-Null
+    Focus-Trihelm | Out-Null
     $pt = Get-ClientOrigin
-    [PanelNative]::SetCursorPos(($pt.X + $X), ($pt.Y + $Y)) | Out-Null
+    [TrihelmNative]::SetCursorPos(($pt.X + $X), ($pt.Y + $Y)) | Out-Null
     Start-Sleep -Milliseconds 120
 }
 
@@ -135,7 +135,7 @@ function ConvertTo-SendKeysLiteral {
 
 function Send-Text {
     param([string]$Text)
-    Focus-Panel | Out-Null
+    Focus-Trihelm | Out-Null
     $lit = ConvertTo-SendKeysLiteral $Text
     [System.Windows.Forms.SendKeys]::SendWait($lit)
     Start-Sleep -Milliseconds 160
@@ -143,7 +143,7 @@ function Send-Text {
 
 function Send-Key {
     param([string]$Keys, [int]$PauseMs = 200)
-    Focus-Panel | Out-Null
+    Focus-Trihelm | Out-Null
     [System.Windows.Forms.SendKeys]::SendWait($Keys)
     Start-Sleep -Milliseconds $PauseMs
 }
@@ -162,17 +162,17 @@ function Shot-Client {
         $name = if ($env:TRIHELM_JOB_ID) { "screen-$env:TRIHELM_JOB_ID.png" } else { 'screen.png' }
         $Path = Join-Path $LabDir $name
     }
-    $p = Focus-Panel
+    $p = Focus-Trihelm
     $h = $p.MainWindowHandle
-    $cr = [PanelNative+RECT]::new()
-    [PanelNative]::GetClientRect($h, [ref]$cr) | Out-Null
+    $cr = [TrihelmNative+RECT]::new()
+    [TrihelmNative]::GetClientRect($h, [ref]$cr) | Out-Null
     $pt = Get-ClientOrigin
     $w = $cr.Right - $cr.Left
     $hh = $cr.Bottom - $cr.Top
     $bmp = New-Object System.Drawing.Bitmap($w, $hh)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($pt.X, $pt.Y, 0, 0, (New-Object System.Drawing.Size($w, $hh)))
-    $tmp = Join-Path $env:TEMP ("panel-shot-" + [guid]::NewGuid().ToString('N') + ".png")
+    $tmp = Join-Path $env:TEMP ("trihelm-shot-" + [guid]::NewGuid().ToString('N') + ".png")
     $bmp.Save($tmp, [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose()
     $bmp.Dispose()
@@ -193,7 +193,7 @@ function Shot-Screen {
     $bmp = New-Object System.Drawing.Bitmap($bounds.Width, $bounds.Height)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
     $g.CopyFromScreen($bounds.Left, $bounds.Top, 0, 0, $bounds.Size)
-    $tmp = Join-Path $env:TEMP ("panel-screen-" + [guid]::NewGuid().ToString('N') + ".png")
+    $tmp = Join-Path $env:TEMP ("trihelm-screen-" + [guid]::NewGuid().ToString('N') + ".png")
     $bmp.Save($tmp, [System.Drawing.Imaging.ImageFormat]::Png)
     $g.Dispose()
     $bmp.Dispose()
@@ -204,40 +204,40 @@ function Shot-Screen {
     return "screen $Path $($bounds.Width)x$($bounds.Height)"
 }
 
-function Start-Panel {
+function Start-Trihelm {
     param([string]$Exe, [switch]$NoFit)
     if (-not $Exe) { $Exe = Join-Path $LabDir 'trihelm.exe' }
-    Stop-Panel
+    Stop-Trihelm
     Start-Sleep -Milliseconds 300
     Start-Process -FilePath $Exe -WorkingDirectory (Split-Path $Exe)
     for ($i = 0; $i -lt 80; $i++) {
         Start-Sleep -Milliseconds 250
-        $p = Get-Process panel -ErrorAction SilentlyContinue |
+        $p = Get-Process trihelm -ErrorAction SilentlyContinue |
             Where-Object { $_.MainWindowHandle -ne 0 } |
             Select-Object -First 1
         if ($p) { break }
     }
     if (-not $p) { throw 'trihelm.exe did not open a window' }
     Start-Sleep -Milliseconds 1200
-    Focus-Panel | Out-Null
-    if (-not $NoFit) { $fit = Fit-Panel; return "started pid=$($p.Id) $($fit | ConvertTo-Json -Compress)" }
+    Focus-Trihelm | Out-Null
+    if (-not $NoFit) { $fit = Fit-Trihelm; return "started pid=$($p.Id) $($fit | ConvertTo-Json -Compress)" }
     return "started pid=$($p.Id)"
 }
 
-function Stop-Panel {
-    Get-Process panel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+function Stop-Trihelm {
+    Get-Process trihelm -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep -Milliseconds 300
 }
 
 function Window-List {
     Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object {
-        $wr = [PanelNative+RECT]::new()
-        [PanelNative]::GetWindowRect($_.MainWindowHandle, [ref]$wr) | Out-Null
-        $pt = [PanelNative+POINT]::new()
+        $wr = [TrihelmNative+RECT]::new()
+        [TrihelmNative]::GetWindowRect($_.MainWindowHandle, [ref]$wr) | Out-Null
+        $pt = [TrihelmNative+POINT]::new()
         $pt.X = 0; $pt.Y = 0
-        [PanelNative]::ClientToScreen($_.MainWindowHandle, [ref]$pt) | Out-Null
-        $cr = [PanelNative+RECT]::new()
-        [PanelNative]::GetClientRect($_.MainWindowHandle, [ref]$cr) | Out-Null
+        [TrihelmNative]::ClientToScreen($_.MainWindowHandle, [ref]$pt) | Out-Null
+        $cr = [TrihelmNative+RECT]::new()
+        [TrihelmNative]::GetClientRect($_.MainWindowHandle, [ref]$cr) | Out-Null
         [pscustomobject]@{
             name = $_.ProcessName
             pid = $_.Id

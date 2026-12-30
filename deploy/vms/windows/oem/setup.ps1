@@ -10,7 +10,7 @@ try {
 }
 
 try {
-    Write-Host '== Panel lab OEM setup =='
+    Write-Host '== Trihelm lab OEM setup =='
 
     # Auto-logon so the desktop session is always available for GUI tests.
     # Lab-only tradeoff: DefaultPassword is stored in plaintext in the registry.
@@ -85,7 +85,7 @@ try {
         -Name fDenyTSConnections -Value 0 -ErrorAction Stop
     $rdpRule = Get-NetFirewallRule -Name 'TrihelmLab-RDP-TCP' -ErrorAction SilentlyContinue
     if (-not $rdpRule) {
-        New-NetFirewallRule -Name 'TrihelmLab-RDP-TCP' -DisplayName 'Panel Lab RDP (TCP 3389)' `
+        New-NetFirewallRule -Name 'TrihelmLab-RDP-TCP' -DisplayName 'Trihelm Lab RDP (TCP 3389)' `
             -Enabled True -Direction Inbound -Protocol TCP -Action Allow -LocalPort 3389 -ErrorAction Stop | Out-Null
     } else {
         Enable-NetFirewallRule -Name 'TrihelmLab-RDP-TCP' -ErrorAction Stop | Out-Null
@@ -101,7 +101,7 @@ try {
     }
 
     Write-Host "sshd status: $((Get-Service -Name sshd -ErrorAction Stop).Status)"
-    Write-Host '== Panel lab OEM setup done =='
+    Write-Host '== Trihelm lab OEM setup done =='
 } catch {
     $setupFailed = $true
     Write-Host "OEM setup FAILED: $($_.Exception.Message)"

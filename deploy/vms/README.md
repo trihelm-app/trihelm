@@ -92,7 +92,7 @@ resolves the full path under `C:\TrihelmLab`, and runs only
 `C:\TrihelmLab\cmd-<job>.ps1`. `.github/scripts/vm-win.sh gui` writes `cmd-<job>.ps1` and
 `run-<job>.flag` and waits for `done-<job>.flag`.
 
-The helper exposes PowerShell functions for GUI tests: `Start-Panel`, `Stop-Panel`,
+The helper exposes PowerShell functions for GUI tests: `Start-Trihelm`, `Stop-Trihelm`,
 `Click-Client x y`, `Clear-Field x y text`, `Send-Text`, `Send-Key`, `Shot-Client`,
 `Shot-Screen`, `Window-List`. Trihelm is positioned with a 1280×800 client area at (8,31).
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Multi-VM Panel lab: Debian 13 agent VM + Windows 11 client VM (QEMU/KVM in Docker).
+# Multi-VM Trihelm lab: Debian 13 agent VM + Windows 11 client VM (QEMU/KVM in Docker).
 # Runtime state (disks, SSH keys, credentials) lives in $TRIHELM_VM_DIR outside the repo.
 # Default is /var/lib/trihelm-lab: lab disks and secrets stay outside the repository and home directories.
 set -euo pipefail
@@ -261,14 +261,14 @@ if ! ensure_running trihelm-idle; then
   docker run -d --name trihelm-idle --restart unless-stopped debian:bookworm-slim sleep 3600 >/dev/null
 fi
 if ! docker container inspect trihelm-once >/dev/null 2>&1; then
-  docker run --name trihelm-once debian:bookworm-slim sh -c 'echo "panel once"; exit 0' >/dev/null
+  docker run --name trihelm-once debian:bookworm-slim sh -c 'echo "trihelm once"; exit 0' >/dev/null
 fi
 printf 'hello from the Linux lab VM\n' > /home/admin/trihelm-lab-note.txt
 printf 'delete me\n' > /home/admin/trihelm-lab-delete-me.txt
 mkdir -p /home/admin/.config/systemd/user
 cat > /home/admin/.config/systemd/user/trihelm-test.service <<'UNIT'
 [Unit]
-Description=Panel lab test service
+Description=Trihelm lab test service
 
 [Service]
 Type=simple
