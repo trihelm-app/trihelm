@@ -3,15 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "**/*.md"
-      - ".github/assets/**"
-      - "docs/**"
   pull_request:
-    paths-ignore:
-      - "**/*.md"
-      - ".github/assets/**"
-      - "docs/**"
   merge_group:
   workflow_dispatch:
 
@@ -25,8 +17,49 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  changes:
+    name: Изменения
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - id: base
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          result=code=true
+          if [ "$EVENT" = pull_request ] && ! git cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "+refs/pull/$PR/head:refs/remotes/pull/head" || true
+          fi
+          if [ "$EVENT" != workflow_dispatch ] &&
+            git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+            git cat-file -e "$HEAD_SHA^{commit}" 2>/dev/null &&
+            [ -f .github/build/changes.sh ]; then
+            result=$(bash .github/build/changes.sh "$EVENT" "$BASE" "$HEAD_SHA") || result=code=true
+          fi
+          case "$result" in
+            code=true | code=false) ;;
+            *) result=code=true ;;
+          esac
+          printf '%s\n' "$result" >> "$GITHUB_OUTPUT"
+
   linux:
     name: Linux agent, core, client, web and Docker tests
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     permissions:
@@ -111,6 +144,8 @@ jobs:
 
   windows:
     name: Windows client build
+    needs: changes
+    if: ${{ needs.changes.outputs.code == 'true' }}
     runs-on: windows-latest
     timeout-minutes: 90
     permissions:
@@ -153,3 +188,26 @@ jobs:
             artifacts/trihelm.exe
             artifacts/trihelm-windows-x64.zip
           retention-days: 14
+
+  result:
+    name: Итог
+    if: ${{ always() }}
+    needs: [changes, linux, windows]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Все проверки пройдены
+        env:
+          CODE: ${{ needs.changes.outputs.code }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -e --arg code "$CODE" '
+            .changes.result == "success" and
+            (if $code == "true" then
+              .linux.result == "success" and .windows.result == "success"
+            elif $code == "false" then
+              (.linux.result == "success" or .linux.result == "skipped") and
+              (.windows.result == "success" or .windows.result == "skipped")
+            else false end)
+          ' >/dev/null
