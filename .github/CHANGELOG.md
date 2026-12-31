@@ -8,6 +8,8 @@ All notable user-visible changes are documented here. The format follows
 
 ### Fixed
 
+- Updated the locked `zbus`/`zvariant` D-Bus dependencies to patched releases
+  (`zbus 5.19.2`, `zvariant 5.15.2`) to clear the dependency-advisory audit.
 - Confirming “Обновить всё и перезапустить” no longer exits the desktop client
   immediately; it now stays alive for the server update and TOTP step-up, and closes only
   after the updated client package is staged and ready to replace the executable.
