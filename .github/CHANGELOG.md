@@ -4,13 +4,18 @@ All notable user-visible changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
-## 0.1.3 — 2026-12-31
+## 0.1.4 — 2026-12-31
 
 ### Fixed
 
-- Server self-update waits 2 seconds before restarting the agent, giving the
-  `updates.apply` response and the desktop client's self-update launch enough time to
-  complete before the connection closes.
+- Server self-update now really waits 2 seconds before restarting the agent: the helper
+  server config used by `trihelm-helper` was still hardcoding 600 ms. The desktop client
+  also proceeds with its own update when the server restart closes the WebSocket before
+  the `updates.apply` response arrives, instead of leaving the old client running.
+
+## 0.1.3 — 2026-12-31
+
+Intermediate update-pipeline release; superseded by 0.1.4.
 
 ## 0.1.2 — 2026-12-31
 

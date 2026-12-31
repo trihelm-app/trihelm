@@ -24,6 +24,9 @@ pub const MAX_UPDATE_ARCHIVE_BYTES: u64 = 128 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES: u64 = 256 * 1024 * 1024;
 const BACKUP_DIR: &str = ".update-backup";
 const BINARIES: [&str; 3] = ["trihelm-agent", "trihelm-helper", "trihelmctl"];
+/// Delay before restarting services after a server update so the RPC response and
+/// the desktop client's own update launch arrive before the agent disconnects.
+pub(crate) const DEFAULT_WATCHER_DELAY_MS: u64 = 2000;
 
 #[derive(Debug, Clone)]
 pub struct UpdateInstallConfig {
@@ -47,9 +50,7 @@ impl UpdateInstallConfig {
             systemctl_path: PathBuf::from("/usr/bin/systemctl"),
             public_key: UPDATE_PUBLIC_KEY.to_string(),
             allow_uid,
-            // Let the agent finish sending the updates.apply response and let the
-            // desktop client stage its own update before systemd restarts the agent.
-            watcher_delay_ms: 2000,
+            watcher_delay_ms: DEFAULT_WATCHER_DELAY_MS,
         }
     }
 }
@@ -682,6 +683,12 @@ mod tests {
         assert!(
             config.watcher_delay_ms >= 1500,
             "update.apply must reach the client before the agent restarts"
+        );
+        let server =
+            crate::server::HelperServerConfig::new(PathBuf::from("/tmp/test-helper.sock"), 1000);
+        assert!(
+            server.update_watcher_delay_ms >= 1500,
+            "helper server must schedule the delayed update watcher"
         );
     }
 

@@ -92,7 +92,7 @@ impl HelperServerConfig {
             helper_bin: PathBuf::from("/opt/trihelm/bin/trihelm-helper"),
             systemd_run_path: PathBuf::from("/usr/bin/systemd-run"),
             update_public_key: trihelm_protocol::update::UPDATE_PUBLIC_KEY.to_string(),
-            update_watcher_delay_ms: 600,
+            update_watcher_delay_ms: crate::update::DEFAULT_WATCHER_DELAY_MS,
         }
     }
 }

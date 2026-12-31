@@ -3904,8 +3904,14 @@ impl Worker {
                         return;
                     }
                     FailureOutcome::Error(message) => {
-                        self.emitter.send(NetEvent::UpdateApplyFailed(message));
-                        return;
+                        if client.is_some() && server_update_response_lost(&e) {
+                            self.emitter.send(NetEvent::UpdateStatus(
+                                "Сервер перезапускается; обновляю клиент…".into(),
+                            ));
+                        } else {
+                            self.emitter.send(NetEvent::UpdateApplyFailed(message));
+                            return;
+                        }
                     }
                 },
             }
@@ -3949,6 +3955,17 @@ fn client_self_update_supported() -> bool {
     cfg!(target_os = "windows")
 }
 
+/// A server restart after `updates.apply` can close the WebSocket before the
+/// response reaches the client; the server side may already be updated, so the
+/// client update should still proceed instead of leaving the old client running.
+fn server_update_response_lost(err: &ClientError) -> bool {
+    match err {
+        ClientError::Disconnected | ClientError::Timeout | ClientError::Transport(_) => true,
+        ClientError::Rpc(e) => e.message.contains("соединение потеряно"),
+        _ => false,
+    }
+}
+
 /// Unused timeout helper kept for future update polling intervals.
 #[allow(dead_code)]
 pub fn update_interval() -> Duration {
@@ -3963,6 +3980,19 @@ mod tests {
     #[test]
     fn client_self_update_is_only_supported_on_windows() {
         assert_eq!(client_self_update_supported(), cfg!(target_os = "windows"));
+    }
+
+    #[test]
+    fn server_update_disconnect_does_not_block_client_update() {
+        assert!(server_update_response_lost(&ClientError::Disconnected));
+        assert!(server_update_response_lost(&ClientError::Timeout));
+        let lost = ClientError::Rpc(RpcError::new(
+            trihelm_protocol::ERR_INVALID_STATE,
+            "соединение потеряно",
+        ));
+        assert!(server_update_response_lost(&lost));
+        let denied = ClientError::Rpc(RpcError::new(ERR_INTERNAL, "отказано"));
+        assert!(!server_update_response_lost(&denied));
     }
 
     fn rpc_step_up() -> ClientError {
