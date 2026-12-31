@@ -47,7 +47,9 @@ impl UpdateInstallConfig {
             systemctl_path: PathBuf::from("/usr/bin/systemctl"),
             public_key: UPDATE_PUBLIC_KEY.to_string(),
             allow_uid,
-            watcher_delay_ms: 600,
+            // Let the agent finish sending the updates.apply response and let the
+            // desktop client stage its own update before systemd restarts the agent.
+            watcher_delay_ms: 2000,
         }
     }
 }
@@ -672,6 +674,15 @@ mod tests {
             watcher_delay_ms: 10,
         };
         (dir, config, version.into(), archive, checksums, sig)
+    }
+
+    #[test]
+    fn default_update_watcher_delay_leaves_room_for_the_rpc_response() {
+        let config = UpdateInstallConfig::new(1000);
+        assert!(
+            config.watcher_delay_ms >= 1500,
+            "update.apply must reach the client before the agent restarts"
+        );
     }
 
     #[test]

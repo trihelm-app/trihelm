@@ -4,6 +4,14 @@ All notable user-visible changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.3 — 2026-12-31
+
+### Fixed
+
+- Server self-update waits 2 seconds before restarting the agent, giving the
+  `updates.apply` response and the desktop client's self-update launch enough time to
+  complete before the connection closes.
+
 ## 0.1.2 — 2026-12-31
 
 ### Fixed
