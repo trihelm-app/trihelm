@@ -4,6 +4,14 @@ All notable user-visible changes are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use
 [Semantic Versioning](https://semver.org/).
 
+## 0.1.2 — 2026-12-31
+
+### Fixed
+
+- Confirming “Обновить всё и перезапустить” no longer exits the desktop client
+  immediately; it now stays alive for the server update and TOTP step-up, and closes only
+  after the updated client package is staged and ready to replace the executable.
+
 ## 0.1.1 — 2026-12-31
 
 Maintenance release with no functional changes. Published to verify the signed one-click

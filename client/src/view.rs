@@ -1075,7 +1075,6 @@ fn accept_confirm(s: &mut AppState, action: PendingAction) {
         }
         PendingAction::ApplyReleaseUpdate { client, server } => {
             s.update_applying = true;
-            s.update_apply = client.is_some();
             s.update_status = Some(if server.is_some() {
                 "Запуск обновления сервера…".into()
             } else {
@@ -1338,7 +1337,24 @@ pub fn status_color(ok: bool, p: &Palette) -> Color {
 mod tests {
     use super::*;
     use crate::app::{scene_confirm, scene_stepup};
+    use crate::net::NetEvent;
     use rune::{Key, KeyEvent, Mods, Runtime};
+
+    #[test]
+    fn confirming_release_update_does_not_exit_before_apply_event() {
+        let mut s = AppState::new();
+        accept_confirm(
+            &mut s,
+            PendingAction::ApplyReleaseUpdate {
+                client: Some(("0.1.2".into(), "/tmp/update.bin".into())),
+                server: Some("0.1.2".into()),
+            },
+        );
+        assert!(s.update_applying);
+        assert!(!s.update_apply);
+        s.apply_event(NetEvent::UpdateApplying);
+        assert!(s.update_apply);
+    }
 
     fn click(rt: &mut Runtime<AppState>, key: &str) {
         let (x, y) = rt.find(key).unwrap_or_else(|| panic!("missing {key}"));
