@@ -1302,7 +1302,7 @@ mod tests {
         assert_eq!(by_name("docker missing").state, "drift");
         assert_eq!(by_name("file drift").state, "drift");
         assert_eq!(by_name("disabled").state, "disabled");
-        assert_eq!(report.checks[0].state, "ok");
+        assert_eq!(by_name("svc active ok").state, "ok");
 
         // Single-policy evaluation and not found handling.
         let one = insert(&pool, "single", "user_exists", "alice", None).await;
